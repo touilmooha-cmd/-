@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>محرر المانجا متعدد </title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    direction: rtl;
+    user-select: none;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    background-size: cover;
+    background-repeat: no-repeat;
+    background-position: center center;
+    transition: background-image 1s;
+  }
+  #controls {
+    position: fixed;
+    top: 0; right: 0; left: 0;
+    background: #fff;
+    border-bottom: 2px solid #ccc;
+    padding: 10px 20px;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    box-sizing: border-box;
+  }
+  #controls label, #controls input, #controls button {
+    font-size: 16px;
+    user-select: text;
+  }
+  #controls input[type=number] {
+    width: 80px;
+    padding: 5px 8px;
+  }
+  #controls button {
+    cursor: pointer;
+    padding: 6px 12px;
+  }
+  #mainContainer {
+    display: flex;
+    flex-grow: 1;
+    margin-top: 66px;
+    height: calc(100vh - 66px);
+    overflow: hidden;
+  }
+  #pagesWrapper {
+    flex-grow: 1;
+    overflow-y: auto;
+    padding: 15px;
+    background: rgba(255,255,255,0.97);
+    border-left: 1px solid #ccc;
+    border-right: 1px solid #ccc;
+    position: relative;
+  }
+  #pagesContainer {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: center;
+    position: relative;
+  }
+  .page {
+    border: 3px solid black;
+    display: flex;
+    width: 700px;
+    height: 900px;
+    flex-shrink: 0;
+    position: relative;
+    background: #fafafa;
+    overflow: hidden;
+  }
+  .column {
+    width: 50%;
+    display: flex;
+    flex-direction: column;
+    border-left: 3px solid black;
+    border-right: 3px solid black;
+    position: relative;
+    box-sizing: border-box;
+  }
+  .column:first-child {
+    border-left: none;
+  }
+  .column:last-child {
+    border-right: none;
+  }
+  .cell {
+    flex-grow: 1;
+    border: 3px solid black;
+    background: #fff;
+    position: relative;
+    overflow: hidden;
+    color: #222;
+    font-size: 20px;
+    line-height: 1.6;
+    padding: 15px 20px;
+    font-weight: 500;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    outline: none;
+    user-select: none;
+  }
+  /* .cell:focus {
+    background: #e6f4ea;
+    border-color: #4caf50;
+  } */
+  .resizer {
+    height: 8px;
+    background: rgba(0,0,0,0.15);
+    cursor: ns-resize;
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 10;
+  }
+  .resizer.top {
+    top: 0;
+  }
+  .resizer.bottom {
+    bottom: 0;
+  }
+  #drawingCanvas {
+    position: absolute;
+    pointer-events: none;
+    z-index: 1100;
+    border: none;
+    left: 0;
+    top: 0;
+  }
+  .bubble {
+    position: absolute;
+    cursor: move;
+    user-select: text;
+    max-width: 240px;
+    min-width: 70px;
+    min-height: 60px;
+    box-sizing: border-box;
+    font-size: 18px;
+    line-height: 1.4;
+    outline: none;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    color: #191919;
+    z-index: 10;
+    transition: box-shadow 0.3s;
+    padding: 18px 26px 22px 26px;
+    box-shadow: 0 6px 24px rgba(80,80,80,0.13);
+  }
+  .bubble.selected {
+    box-shadow: 0 0 0 4px #99c2ffbb, 0 6px 24px rgba(80,80,80,0.13);
+  }
+  .bubble.speech {
+    background: white;
+    border-radius: 30px 30px 30px 5px/40px 40px 40px 5px;
+    border: 2.5px solid #333;
+    padding-bottom: 32px;
+  }
+  .bubble.speech::after {
+    content: "";
+    position: absolute;
+    right: 22px;
+    bottom: -24px;
+    width: 32px;
+    height: 32px;
+    background: white;
+    border: 2.5px solid #333;
+    border-top-left-radius: 60px 80px;
+    border-right: none;
+    border-bottom: none;
+    transform: rotate(17deg);
+    box-shadow: 3px 4px 10px rgba(80,80,80,0.08);
+    z-index: 2;
+  }
+  .bubble.shout {
+    background: #fff2f2;
+    border: 2.5px solid #ff3b3b;
+    color: #b80000;
+    font-weight: bold;
+    text-transform: uppercase;
+    border-radius: 30px 30px 30px 12px/42px 42px 42px 12px;
+    box-shadow: 0 0 22px #ff3b3b77;
+    animation: shake 0.13s 2;
+    padding-bottom: 34px;
+  }
+  .bubble.shout::after {
+    content: "";
+    position: absolute;
+    right: 30px;
+    bottom: -22px;
+    width: 38px;
+    height: 38px;
+    background: #fff2f2;
+    border: 2.5px solid #ff3b3b;
+    border-radius: 0 0 60px 60px/0 0 90px 90px;
+    border-top: none;
+    border-right: none;
+    box-shadow: 2px 7px 22px #ff3b3b22;
+    z-index: 2;
+  }
+  @keyframes shake {
+    0% { transform: translateX(-1px) rotate(-1deg);}
+    50% { transform: translateX(1px) rotate(2deg);}
+    100% { transform: translateX(0) rotate(0);}
+  }
+  .bubble.thought {
+    background: radial-gradient(circle at 30% 20%, #f7f7f7 65%, #e0e0e0 100%);
+    border: 2.5px dashed #aaa;
+    border-radius: 50px 60px 45px 60px/60px 60px 48px 70px;
+    font-style: italic;
+    color: #555;
+    box-shadow: 0 2px 12px #bbb7;
+    padding-bottom: 32px;
+  }
+  .bubble.thought::after, .bubble.thought::before {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    background: #f7f7f7;
+    z-index: 1;
+    opacity: 0.85;
+  }
+  .bubble.thought::after {
+    width: 24px; height: 24px;
+    left: 24px;
+    bottom: -18px;
+  }
+  .bubble.thought::before {
+    width: 14px; height: 14px;
+    left: 14px;
+    bottom: -26px;
+  }
+  .image-object {
+    position: absolute;
+    cursor: move;
+    max-width: 300px;
+    max-height: 200px;
+    user-select: none;
+    z-index: 10;
+  }
+  .shape-object {
+    position: absolute;
+    cursor: move;
+    user-select: none;
+    z-index: 10;
+    min-width: 40px;
+    min-height: 40px;
+    opacity: 0.95;
+    box-sizing: border-box;
+  }
+  .shape-rectangle {
+    background: #ffd;
+    border: 2.5px solid #1976d2;
+    border-radius: 7px;
+  }
+  .shape-circle {
+    background: #e1ffc9;
+    border: 2.5px solid #43a047;
+    border-radius: 50%;
+  }
+  .shape-triangle {
+    background: transparent;
+    width: 60px !important;
+    height: 52px !important;
+    border: none !important;
+  }
+  .shape-triangle svg {
+    display: block;
+  }
+  .shape.selected, .shape-object.selected {
+    box-shadow: 0 0 0 4px #1976d288;
+  }
+  #toolbar {
+    width: 250px;
+    background: #fff;
+    border-left: 2px solid #ccc;
+    padding: 15px 10px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    position: fixed;
+    top: 66px;
+    bottom: 0;
+    right: 0;
+    z-index: 1300;
+  }
+  #toolbar button,
+  #toolbar input[type=color],
+  #toolbar input[type=range],
+  #toolbar label {
+    font-size: 16px;
+    cursor: pointer;
+  }
+  #toolbar button {
+    padding: 8px 12px;
+    border: 1.5px solid #4caf50;
+    border-radius: 6px;
+    background: white;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+  #toolbar button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  #toolbar button:hover:not(:disabled) {
+    background: #4caf50;
+    color: white;
+  }
+  #drawPenBtn.active,
+  #drawEraserBtn.active,
+  #lockDrawBtn.active {
+    background: #4caf50 !important;
+    color: white !important;
+  }
+  #navRight {
+    position: fixed;
+    bottom: 20px;
+    right: 270px;
+    background: #4caf50;
+    border: none;
+    color: white;
+    font-size: 28px;
+    cursor: pointer;
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    user-select: none;
+    z-index: 1400;
+    box-shadow: 0 3px 7px rgba(0,0,0,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #navRight:hover {
+    background: #388e3c;
+  }
+  /* إضافات جديدة */
+  #navUpBtn, #navDownBtn {
+    position: fixed;
+    right: 270px;
+    z-index: 1400;
+    background: #4caf50;
+    color: #fff;
+    font-size: 28px;
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    box-shadow: 0 3px 7px rgba(0,0,0,0.3);
+    cursor: pointer;
+    user-select: none;
+  }
+  #navUpBtn { bottom: 75px; }
+  #navDownBtn { bottom: 20px; }
+  #pageIndicator {
+    position: fixed;
+    bottom: 140px;
+    right: 270px;
+    z-index: 1400;
+    background: #fff;
+    color: #333;
+    border-radius: 8px;
+    padding: 7px 15px;
+    box-shadow: 0 2px 6px #0002;
+    min-width: 70px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 16px;
+    opacity: 0.97;
+  }
+  #toggleToolbarBtn {
+    position:fixed;top:80px;right:258px;z-index:2000;
+    background:#4caf50;color:#fff;font-size:22px;
+    border-radius:50%;width:36px;height:36px;
+    display:flex;align-items:center;justify-content:center;
+    border:none;box-shadow:0 2px 5px #0003;
+    cursor:pointer;
+  }
+</style>
+</head>
+<body>
+<div id="controls" role="region" aria-label="شريط التحكم العلوي">
+  <label for="canvasWidth">عرض الصفحة (px):</label>
+  <input type="number" id="canvasWidth" value="700" min="200" max="1500" step="10" />
+  <label for="canvasHeight" style="margin-left: 20px;">ارتفاع الصفحة (px):</label>
+  <input type="number" id="canvasHeight" value="900" min="300" max="2000" step="10" />
+  <button id="applySize">تطبيق حجم الصفحة</button>
+  <button id="addPageBtn" style="margin-left: 20px;">إضافة صفحة جديدة ➕</button>
+  <button id="deletePageBtn" style="margin-left: 20px; color: red;">🗑️ حذف الصفحة الحالية</button>
+</div>
+<div id="mainContainer">
+  <div id="pagesWrapper" role="main" aria-label="صفحات المانجا" style="position:relative;">
+    <div id="pagesContainer">
+      <!-- الصفحات تضاف هنا -->
+    </div>
+    <canvas id="drawingCanvas" width="700" height="900"></canvas>
+  </div>
+  <aside id="toolbar" role="complementary" aria-label="أدوات التحرير">
+    <button id="addSpeechBubbleBtn" title="إضافة فقاعة كلام">فقاعة كلام 💬</button>
+    <button id="addShoutBubbleBtn" title="إضافة فقاعة صراخ">فقاعة صراخ 📢</button>
+    <button id="addThoughtBubbleBtn" title="إضافة فقاعة تفكير">فقاعة تفكير 💭</button>
+    <button id="drawPenBtn" class="active" title="أداة القلم">قلم ✏️</button>
+    <button id="drawEraserBtn" title="أداة الممحاة">ممحاة 🩹</button>
+    <button id="lockDrawBtn" title="قفل الرسم">قفل القلم 🔒</button>
+    <label for="colorPicker">لون الرسم:</label>
+    <input type="color" id="colorPicker" value="#000000" />
+    <label for="brushSize">حجم الفرشاة:</label>
+    <input type="range" id="brushSize" min="1" max="30" value="5" />
+    <button id="addRectBtn" title="إضافة مستطيل">مستطيل ▭</button>
+    <button id="addCircleBtn" title="إضافة دائرة">دائرة ◯</button>
+    <button id="addTriangleBtn" title="إضافة مثلث">مثلث △</button>
+    <button id="deleteBtn" disabled title="حذف العنصر المحدد">حذف المحدد 🗑️</button>
+    <button id="saveBtn" title="حفظ التصميم">حفظ التصميم 💾</button>
+    <button id="loadBtn" title="تحميل التصميم">تحميل التصميم 📂</button>
+    <button id="exportBtn" title="تصدير الصفحة كصورة PNG">تصدير صورة PNG 📷</button>
+    <input type="file" id="imageUploader" accept="image/*" style="display:none" />
+    <button id="addImageBtn" title="إدراج صورة">إدراج صورة 🖼️</button>
+    <button id="changeBgBtn" title="تغيير خلفية الموقع">تغيير خلفية الموقع 🎨</button>
+  </aside>
+</div>
+<!-- إضافات الميزات الجديدة -->
+<button id="navUpBtn" title="الصفحة السابقة">↑</button>
+<button id="navDownBtn" title="الصفحة التالية">↓</button>
+<div id="pageIndicator"></div>
+<button id="toggleToolbarBtn" title="إخفاء/إظهار الأدوات">🧰</button>
+<script>
+  // روابط صور خلفية الموقع
+  const siteBackgrounds = [
+    'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSQMP9o0IDquSVcE_r87mHrh4ddhlo8MmT7ag&s',
+    'https://i0.wp.com/www.toonsmag.com/wp-content/uploads/2023/09/IMG_4975.jpeg',
+    'https://media.licdn.com/dms/image/v2/D4D12AQHldWqw1tUCSg/article-cover_image-shrink_600_2000/article-cover_image-shrink_600_2000/0/1701301154192?e=2147483647&v=beta&t=mMF9i09FICzeK_c13q47J31Vq5PYpFzUFvj69cHWK1Y',
+    'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzCF3Z02EnPCboxG8y3T9ByU5-iyVSs0fFBw&s',
+    'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTAK1-slvKCt-LAYMpppEntjL86Wm-qfqOXVg&s'
+  ];
+  function setRandomSiteBg() {
+    const idx = Math.floor(Math.random() * siteBackgrounds.length);
+    document.body.style.backgroundImage = `url('${siteBackgrounds[idx]}')`;
+  }
+  setRandomSiteBg();
+  document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('changeBgBtn').onclick = setRandomSiteBg;
+  });
+
+  // --- المتغيرات العامة ---
+  const pagesContainer = document.getElementById('pagesContainer');
+  const canvasWidthInput = document.getElementById('canvasWidth');
+  const canvasHeightInput = document.getElementById('canvasHeight');
+  const applySizeBtn = document.getElementById('applySize');
+  const addPageBtn = document.getElementById('addPageBtn');
+  const deletePageBtn = document.getElementById('deletePageBtn');
+  const navRightBtn = document.createElement('button');
+  navRightBtn.id = 'navRight';
+  navRightBtn.title = 'اذهب إلى الصفحة التالية';
+  navRightBtn.innerHTML = '↓';
+  document.body.appendChild(navRightBtn);
+
+  const drawingCanvas = document.getElementById('drawingCanvas');
+  const ctx = drawingCanvas.getContext('2d');
+
+  const addSpeechBubbleBtn = document.getElementById('addSpeechBubbleBtn');
+  const addShoutBubbleBtn = document.getElementById('addShoutBubbleBtn');
+  const addThoughtBubbleBtn = document.getElementById('addThoughtBubbleBtn');
+
+  const drawPenBtn = document.getElementById('drawPenBtn');
+  const drawEraserBtn = document.getElementById('drawEraserBtn');
+  const lockDrawBtn = document.getElementById('lockDrawBtn');
+
+  const colorPicker = document.getElementById('colorPicker');
+  const brushSize = document.getElementById('brushSize');
+
+  const addRectBtn = document.getElementById('addRectBtn');
+  const addCircleBtn = document.getElementById('addCircleBtn');
+  const addTriangleBtn = document.getElementById('addTriangleBtn');
+
+  const deleteBtn = document.getElementById('deleteBtn');
+  const saveBtn = document.getElementById('saveBtn');
+  const loadBtn = document.getElementById('loadBtn');
+  const exportBtn = document.getElementById('exportBtn');
+
+  const addImageBtn = document.getElementById('addImageBtn');
+  const imageUploader = document.getElementById('imageUploader');
+
+  let pageCount = 0;
+  let currentPageIndex = 0;
+  let selectedElement = null;
+
+  let currentTool = 'pen';
+  let drawingEnabled = true;
+  let isDrawing = false;
+  let lastX = 0, lastY = 0;
+
+  // زر مسح الرسم (يضاف إلى التولبار)
+  const clearDrawingBtn = document.createElement('button');
+  clearDrawingBtn.id = 'clearDrawingBtn';
+  clearDrawingBtn.innerHTML = "🧽 مسح الرسم";
+  clearDrawingBtn.title = "مسح كل الرسم في الصفحة الحالية";
+  clearDrawingBtn.style.marginTop = "8px";
+  document.getElementById('toolbar').insertBefore(clearDrawingBtn, document.getElementById('deleteBtn'));
+  clearDrawingBtn.onclick = function() {
+    ctx.clearRect(0,0,drawingCanvas.width,drawingCanvas.height);
+  };
+
+  // --- إنشاء صفحة جديدة ---
+  function createPage(){
+    const page = document.createElement('div');
+    page.classList.add('page');
+    page.style.width = canvasWidthInput.value + 'px';
+    page.style.height = canvasHeightInput.value + 'px';
+    for(let col=1; col<=2; col++){
+      const column = document.createElement('div');
+      column.classList.add('column');
+      for(let row=1; row<=3; row++){
+        const cell = document.createElement('div');
+        cell.classList.add('cell');
+        // تمت إزالة اسم الخانة
+        if(row < 3){
+          const resizerB = document.createElement('div');
+          resizerB.classList.add('resizer', 'bottom');
+          cell.appendChild(resizerB);
+        }
+        if(row > 1){
+          const resizerT = document.createElement('div');
+          resizerT.classList.add('resizer', 'top');
+          cell.appendChild(resizerT);
+        }
+        column.appendChild(cell);
+      }
+      page.appendChild(column);
+    }
+    pagesContainer.appendChild(page);
+    attachResizerEvents(page);
+    pageCount++;
+    updateDrawingCanvasSize();
+  }
+
+  function attachResizerEvents(page){
+    const resizers = page.querySelectorAll('.resizer');
+    resizers.forEach(resizer => {
+      resizer.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        const currentResizer = resizer;
+        const startY = e.clientY;
+        const cell = currentResizer.parentElement;
+        const column = cell.parentElement;
+        const cells = Array.from(column.children);
+        let index = cells.indexOf(cell);
+        let adjacentIndex = currentResizer.classList.contains('top') ? index -1 : index +1;
+        if(adjacentIndex < 0 || adjacentIndex >= cells.length){
+          return;
+        }
+        const adjacentCell = cells[adjacentIndex];
+        const startHeightTop = cell.offsetHeight;
+        const startHeightBottom = adjacentCell.offsetHeight;
+        function onMouseMove(event){
+          const dy = event.clientY - startY;
+          let newHeightTop = startHeightTop + (currentResizer.classList.contains('top') ? -dy : dy);
+          let newHeightBottom = startHeightBottom + (currentResizer.classList.contains('top') ? dy : -dy);
+          if(newHeightTop < 50 || newHeightBottom < 50) return;
+          cell.style.flexGrow = 0;
+          adjacentCell.style.flexGrow = 0;
+          cell.style.height = newHeightTop + 'px';
+          adjacentCell.style.height = newHeightBottom + 'px';
+        }
+        function onMouseUp(){
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mouseup', onMouseUp);
+        }
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+      });
+    });
+  }
+
+  function showPage(index){
+    if(index < 0 || index >= pageCount) return;
+    currentPageIndex = index;
+    const pageHeight = parseInt(canvasHeightInput.value) + 20;
+    const scrollY = pageHeight * index;
+    pagesContainer.parentElement.scrollTo({top: scrollY, behavior: 'smooth'});
+    updateDrawingCanvasSize();
+    updatePageIndicator();
+  }
+
+  function updateDrawingCanvasSize(){
+    if(pageCount === 0) return;
+    const currentPage = pagesContainer.children[currentPageIndex];
+    if(!currentPage) return;
+    const w = currentPage.clientWidth;
+    const h = currentPage.clientHeight;
+    drawingCanvas.style.width = w + 'px';
+    drawingCanvas.style.height = h + 'px';
+    drawingCanvas.width = w;
+    drawingCanvas.height = h;
+    // وضع الكانفاس فوق الصفحة الحالية فقط
+    const pageRect = currentPage.getBoundingClientRect();
+    const wrapperRect = document.getElementById('pagesWrapper').getBoundingClientRect();
+    drawingCanvas.style.left = (pageRect.left - wrapperRect.left) + "px";
+    drawingCanvas.style.top = (pageRect.top - wrapperRect.top) + "px";
+  }
+
+  applySizeBtn.addEventListener('click', () => {
+    let w = parseInt(canvasWidthInput.value);
+    let h = parseInt(canvasHeightInput.value);
+    if(w >= 200 && w <= 1500 && h >= 300 && h <= 2000){
+      const pages = pagesContainer.querySelectorAll('.page');
+      pages.forEach(page => {
+        page.style.width = w + 'px';
+        page.style.height = h + 'px';
+        const cols = page.querySelectorAll('.column');
+        cols.forEach(col => {
+          const cells = col.children;
+          let equalHeight = Math.floor(h / cells.length);
+          for(let cell of cells){
+            if(!cell.style.height) cell.style.height = equalHeight + 'px';
+          }
+        });
+      });
+      updateDrawingCanvasSize();
+    } else {
+      alert('أدخل قيم صحيحة ضمن الحدود المسموح بها!');
+    }
+  });
+
+  addPageBtn.addEventListener('click', () => {
+    createPage();
+    showPage(pageCount - 1);
+  });
+
+  navRightBtn.addEventListener('click', () => {
+    if(currentPageIndex < pageCount - 1){
+      showPage(currentPageIndex + 1);
+    }
+  });
+
+  deletePageBtn.addEventListener('click', () => {
+    if (pageCount === 0) return;
+    if (!confirm('هل أنت متأكد من حذف هذه الصفحة؟')) return;
+    pagesContainer.children[currentPageIndex].remove();
+    pageCount--;
+    if (pageCount === 0) {
+      createPage();
+      showPage(0);
+    } else {
+      if (currentPageIndex > pageCount - 1) currentPageIndex = pageCount - 1;
+      showPage(currentPageIndex);
+    }
+  });
+
+  function setActiveTool(tool) {
+    currentTool = tool;
+    drawPenBtn.classList.toggle('active', tool === 'pen');
+    drawEraserBtn.classList.toggle('active', tool === 'eraser');
+    lockDrawBtn.classList.toggle('active', !drawingEnabled);
+    if (drawingEnabled && tool !== 'lock') {
+      drawingCanvas.style.pointerEvents = 'auto';
+    } else {
+      drawingCanvas.style.pointerEvents = 'none';
+    }
+  }
+  setActiveTool('pen');
+
+  drawPenBtn.onclick = () => {
+    drawingEnabled = true;
+    setActiveTool('pen');
+  };
+  drawEraserBtn.onclick = () => {
+    drawingEnabled = true;
+    setActiveTool('eraser');
+  };
+  lockDrawBtn.onclick = () => {
+    drawingEnabled = !drawingEnabled;
+    if(drawingEnabled) setActiveTool(currentTool);
+    else setActiveTool('lock');
+  };
+
+  drawingCanvas.addEventListener('mousedown', (e) => {
+    if(!drawingEnabled) return;
+    isDrawing = true;
+    const rect = drawingCanvas.getBoundingClientRect();
+    lastX = e.clientX - rect.left;
+    lastY = e.clientY - rect.top;
+  });
+  drawingCanvas.addEventListener('mouseup', () => {
+    isDrawing = false;
+    ctx.beginPath();
+  });
+  drawingCanvas.addEventListener('mouseout', () => {
+    isDrawing = false;
+    ctx.beginPath();
+  });
+  drawingCanvas.addEventListener('mousemove', (e) => {
+    if(!isDrawing) return;
+    const rect = drawingCanvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    if(currentTool === 'pen'){
+      ctx.strokeStyle = colorPicker.value;
+      ctx.lineWidth = brushSize.value;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    } else if(currentTool === 'eraser'){
+      ctx.clearRect(x - brushSize.value/2, y - brushSize.value/2, brushSize.value, brushSize.value);
+    }
+    lastX = x;
+    lastY = y;
+  });
+
+  function createBubble(type='speech'){
+    if(pageCount === 0) return alert('أضف صفحة أولاً!');
+    const currentPage = pagesContainer.children[currentPageIndex];
+    const bubble = document.createElement('div');
+    bubble.classList.add('bubble');
+    bubble.classList.add(type);
+    bubble.contentEditable = true;
+    bubble.spellcheck = false;
+    bubble.innerText = 'نص الفقاعة...';
+    bubble.style.top = '50px';
+    bubble.style.left = '50px';
+    bubble.style.minWidth = '70px';
+    bubble.style.minHeight = '60px';
+    currentPage.appendChild(bubble);
+    makeElementSelectable(bubble);
+    makeElementDraggable(bubble);
+    selectElement(bubble);
+  }
+  addSpeechBubbleBtn.addEventListener('click', () => createBubble('speech'));
+  addShoutBubbleBtn.addEventListener('click', () => createBubble('shout'));
+  addThoughtBubbleBtn.addEventListener('click', () => createBubble('thought'));
+
+  addImageBtn.addEventListener('click', () => {
+    imageUploader.click();
+  });
+  imageUploader.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if(!file) return;
+    if(pageCount === 0) return alert('أضف صفحة أولاً!');
+    const currentPage = pagesContainer.children[currentPageIndex];
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      const img = document.createElement('img');
+      img.src = ev.target.result;
+      img.classList.add('image-object');
+      img.style.top = '50px';
+      img.style.left = '50px';
+      img.style.maxWidth = '300px';
+      img.style.maxHeight = '200px';
+      currentPage.appendChild(img);
+      makeElementSelectable(img);
+      makeElementDraggable(img);
+      selectElement(img);
+    };
+    reader.readAsDataURL(file);
+    imageUploader.value = '';
+  });
+
+  // ---- أشكال هندسية ----
+  function addRectShape() {
+    if(pageCount === 0) return alert('أضف صفحة أولاً!');
+    const currentPage = pagesContainer.children[currentPageIndex];
+    const shape = document.createElement('div');
+    shape.classList.add('shape-object', 'shape-rectangle');
+    shape.style.width = '100px';
+    shape.style.height = '70px';
+    shape.style.top = '60px';
+    shape.style.left = '60px';
+    currentPage.appendChild(shape);
+    makeElementSelectable(shape);
+    makeElementDraggable(shape);
+    selectElement(shape);
+  }
+  function addCircleShape() {
+    if(pageCount === 0) return alert('أضف صفحة أولاً!');
+    const currentPage = pagesContainer.children[currentPageIndex];
+    const shape = document.createElement('div');
+    shape.classList.add('shape-object', 'shape-circle');
+    shape.style.width = '80px';
+    shape.style.height = '80px';
+    shape.style.top = '100px';
+    shape.style.left = '120px';
+    currentPage.appendChild(shape);
+    makeElementSelectable(shape);
+    makeElementDraggable(shape);
+    selectElement(shape);
+  }
+  function addTriangleShape() {
+    if(pageCount === 0) return alert('أضف صفحة أولاً!');
+    const currentPage = pagesContainer.children[currentPageIndex];
+    const shape = document.createElement('div');
+    shape.classList.add('shape-object', 'shape-triangle');
+    shape.style.width = '60px';
+    shape.style.height = '52px';
+    shape.style.top = '160px';
+    shape.style.left = '160px';
+    // مثلث SVG
+    shape.innerHTML = '<svg width="60" height="52"><polygon points="30,0 60,52 0,52" style="fill:#fffbee;stroke:#f9a825;stroke-width:2.5"/></svg>';
+    currentPage.appendChild(shape);
+    makeElementSelectable(shape);
+    makeElementDraggable(shape);
+    selectElement(shape);
+  }
+  addRectBtn.addEventListener('click', addRectShape);
+  addCircleBtn.addEventListener('click', addCircleShape);
+  addTriangleBtn.addEventListener('click', addTriangleShape);
+
+  function makeElementSelectable(el){
+    el.addEventListener('mousedown', (e) => {
+      e.stopPropagation();
+      selectElement(el);
+    });
+    el.addEventListener('keydown', (e) => {
+      if(e.key === 'Delete'){
+        e.preventDefault();
+        deleteSelected();
+      }
+    });
+  }
+  function selectElement(el){
+    if(selectedElement){
+      selectedElement.classList.remove('selected');
+    }
+    selectedElement = el;
+    if(el){
+      el.classList.add('selected');
+      deleteBtn.disabled = false;
+      el.focus();
+    } else {
+      deleteBtn.disabled = true;
+    }
+  }
+  function makeElementDraggable(el){
+    let offsetX, offsetY;
+    function onMouseDown(e){
+      if(e.target !== el) return;
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    }
+    function onMouseMove(e){
+      const parentRect = el.parentElement.getBoundingClientRect();
+      let left = e.clientX - parentRect.left - offsetX;
+      let top = e.clientY - parentRect.top - offsetY;
+      left = Math.min(Math.max(0, left), parentRect.width - el.offsetWidth);
+      top = Math.min(Math.max(0, top), parentRect.height - el.offsetHeight);
+      el.style.left = left + 'px';
+      el.style.top = top + 'px';
+    }
+    function onMouseUp(){
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    }
+    el.addEventListener('mousedown', onMouseDown);
+  }
+  function deleteSelected(){
+    if(selectedElement){
+      selectedElement.remove();
+      selectedElement = null;
+      deleteBtn.disabled = true;
+    }
+  }
+  deleteBtn.addEventListener('click', () => {
+    deleteSelected();
+  });
+  pagesContainer.addEventListener('click', () => {
+    selectElement(null);
+  });
+
+  function saveDesign(){
+    const data = {
+      pages: [],
+      width: parseInt(canvasWidthInput.value),
+      height: parseInt(canvasHeightInput.value)
+    };
+    for(let i=0; i<pageCount; i++){
+      const page = pagesContainer.children[i];
+      const bubbles = Array.from(page.querySelectorAll('.bubble')).map(b => ({
+        type: [...b.classList].find(c => ['speech','shout','thought'].includes(c)),
+        text: b.innerText,
+        top: b.style.top,
+        left: b.style.left,
+        width: b.style.width,
+        height: b.style.height
+      }));
+      const images = Array.from(page.querySelectorAll('img.image-object')).map(img => ({
+        src: img.src,
+        top: img.style.top,
+        left: img.style.left,
+        width: img.style.width,
+        height: img.style.height
+      }));
+      const shapes = Array.from(page.querySelectorAll('.shape-object')).map(shape => {
+        let type = 'rectangle';
+        if (shape.classList.contains('shape-circle')) type = 'circle';
+        if (shape.classList.contains('shape-triangle')) type = 'triangle';
+        return {
+          type,
+          top: shape.style.top,
+          left: shape.style.left,
+          width: shape.style.width,
+          height: shape.style.height
+        };
+      });
+      const cellsText = [];
+      const cols = page.querySelectorAll('.column');
+      cols.forEach(col => {
+        Array.from(col.children).forEach(cell => {
+          cellsText.push(cell.innerText);
+        });
+      });
+      data.pages.push({bubbles, images, shapes, cellsText});
+    }
+    localStorage.setItem('mangaEditorData', JSON.stringify(data));
+    alert('تم حفظ التصميم في المتصفح!');
+  }
+  function loadDesign(){
+    const dataRaw = localStorage.getItem('mangaEditorData');
+    if(!dataRaw) return alert('لا يوجد تصميم محفوظ في المتصفح!');
+    const data = JSON.parse(dataRaw);
+    pagesContainer.innerHTML = '';
+    pageCount = 0;
+    currentPageIndex = 0;
+    canvasWidthInput.value = data.width || 700;
+    canvasHeightInput.value = data.height || 900;
+    data.pages.forEach(pageData => {
+      createPage();
+      const page = pagesContainer.children[pageCount - 1];
+      const cols = page.querySelectorAll('.column');
+      let textIndex = 0;
+      cols.forEach(col => {
+        Array.from(col.children).forEach(cell => {
+          cell.innerText = pageData.cellsText[textIndex++] || '';
+          cell.style.height = '';
+        });
+      });
+      pageData.bubbles.forEach(bub => {
+        const bubble = document.createElement('div');
+        bubble.classList.add('bubble', bub.type);
+        bubble.contentEditable = true;
+        bubble.spellcheck = false;
+        bubble.innerText = bub.text || '...';
+        bubble.style.top = bub.top || '50px';
+        bubble.style.left = bub.left || '50px';
+        if(bub.width) bubble.style.width = bub.width;
+        if(bub.height) bubble.style.height = bub.height;
+        page.appendChild(bubble);
+        makeElementSelectable(bubble);
+        makeElementDraggable(bubble);
+      });
+      pageData.images.forEach(imgData => {
+        const img = document.createElement('img');
+        img.src = imgData.src;
+        img.classList.add('image-object');
+        img.style.top = imgData.top || '50px';
+        img.style.left = imgData.left || '50px';
+        if(imgData.width) img.style.width = imgData.width;
+        if(imgData.height) img.style.height = imgData.height;
+        page.appendChild(img);
+        makeElementSelectable(img);
+        makeElementDraggable(img);
+      });
+      // استعادة الأشكال
+      if(pageData.shapes) {
+        pageData.shapes.forEach(shapeData => {
+          let shape;
+          if(shapeData.type === 'rectangle'){
+            shape = document.createElement('div');
+            shape.classList.add('shape-object', 'shape-rectangle');
+          } else if(shapeData.type === 'circle'){
+            shape = document.createElement('div');
+            shape.classList.add('shape-object', 'shape-circle');
+          } else if(shapeData.type === 'triangle'){
+            shape = document.createElement('div');
+            shape.classList.add('shape-object', 'shape-triangle');
+            shape.innerHTML = '<svg width="60" height="52"><polygon points="30,0 60,52 0,52" style="fill:#fffbee;stroke:#f9a825;stroke-width:2.5"/></svg>';
+          }
+          if(shape){
+            shape.style.top = shapeData.top || '50px';
+            shape.style.left = shapeData.left || '50px';
+            if(shapeData.width) shape.style.width = shapeData.width;
+            if(shapeData.height) shape.style.height = shapeData.height;
+            page.appendChild(shape);
+            makeElementSelectable(shape);
+            makeElementDraggable(shape);
+          }
+        });
+      }
+    });
+    showPage(0);
+    alert('تم تحميل التصميم!');
+  }
+  saveBtn.addEventListener('click', saveDesign);
+  loadBtn.addEventListener('click', loadDesign);
+  exportBtn.addEventListener('click', async () => {
+    if(pageCount === 0) return alert('لا توجد صفحات للتصدير!');
+    const currentPage = pagesContainer.children[currentPageIndex];
+    try {
+      const canvas = await html2canvas(currentPage, {
+        scale: 2,
+        backgroundColor: null,
+        useCORS: true,
+      });
+      const dataURL = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.href = dataURL;
+      link.download = `page-${currentPageIndex + 1}.png`;
+      link.click();
+    } catch(e){
+      alert('حدث خطأ أثناء التصدير.');
+      console.error(e);
+    }
+  });
+
+  // مؤشر الصفحة
+  function updatePageIndicator() {
+    document.getElementById('pageIndicator').innerHTML = `صفحة ${currentPageIndex+1}/${pageCount}`;
+  }
+
+  // أزرار ↑ ↓
+  document.getElementById('navDownBtn').onclick = function() {
+    if(typeof showPage === "function" && currentPageIndex < pageCount-1) {
+      showPage(currentPageIndex+1);
+      updatePageIndicator();
+    }
+  };
+  document.getElementById('navUpBtn').onclick = function() {
+    if(typeof showPage === "function" && currentPageIndex > 0) {
+      showPage(currentPageIndex-1);
+      updatePageIndicator();
+    }
+  };
+
+  // زر إخفاء الأدوات
+  let toolbarHidden = false;
+  document.getElementById('toggleToolbarBtn').onclick = function() {
+    toolbarHidden = !toolbarHidden;
+    document.getElementById('toolbar').style.display = toolbarHidden ? "none" : "flex";
+    this.innerText = "🧰";
+  };
+
+  // سهولة تنقل بالكيبورد
+  window.addEventListener('keydown', function(e){
+    if(document.activeElement.tagName === "INPUT" || document.activeElement.isContentEditable) return;
+    if(e.key==="ArrowDown") document.getElementById('navDownBtn').click();
+    if(e.key==="ArrowUp") document.getElementById('navUpBtn').click();
+    if(e.key==="Delete") document.getElementById('deleteBtn').click();
+  });
+
+  // تحديث مؤشر الصفحة في كل انتقال أو إضافة
+  const _showPageOrig = showPage;
+  showPage = function(index) {
+    _showPageOrig(index);
+    updatePageIndicator();
+  };
+  const _createPageOrig = createPage;
+  createPage = function() {
+    _createPageOrig();
+    updatePageIndicator();
+  };
+
+  // عند أول تحميل للصفحة
+  window.onload = function(){
+    createPage();
+    showPage(0);
+    updatePageIndicator();
+  };
+
+</script>
+</body>
+</html>
